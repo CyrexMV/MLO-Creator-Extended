@@ -13,14 +13,14 @@ window.MLO = window.MLO || {};
     const encName = () => encodeURIComponent(Model.safeName(S.project.name));
     const kb = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 
-    const TOOLS = [['building', 'Select building', 'B'], ['frame', 'Frame', 'O'], ['level', 'Raise / lower rooms', 'G'], ['room', 'Add room', '1'], ['cut', 'Cut out', '2'], ['fill', 'Fill gaps', 'J'], ['part', 'Partition', '3'], ['door', 'Door', '4'], ['window', 'Window', '5'], ['arch', 'Archway', '6'], ['fit', 'Window / door models', 'I'], ['plants', 'Props and plants', 'Y'],
+    const TOOLS = [['building', 'Select building', 'B'], ['frame', 'Frame', 'O'], ['level', 'Raise / lower rooms', 'G'], ['room', 'Add room', '1'], ['cut', 'Cut out', '2'], ['fill', 'Fill gaps', 'J'], ['part', 'Partition', '3'], ['door', 'Door', '4'], ['window', 'Window', '5'], ['autowin', 'Auto-Fenster', 'W'], ['arch', 'Archway', '6'], ['fit', 'Window / door models', 'I'], ['plants', 'Props and plants', 'Y'],
         ['floor', 'Floor paint', '7'], ['furniture', 'Furniture', 'Z'], ['stair', 'Stairs', ''], ['light', 'Light', 'L'], ['figure', 'Scale figure', 'H'], ['faces', 'Delete faces', 'F'], ['edges', 'Edges (fill holes)', 'K'], ['parts', 'Model parts', 'P'], ['collision', 'Collision', 'M'], ['cbox', 'Collision box', 'N'], ['walk', 'Walk check', 'U'], ['select', 'Select', 'V'], ['eraser', 'Eraser', 'X']];
     // What each tool does in one line (the tool list shows it; the long text is in HELP).
     const SUM = {
         building: 'Pick one building out of the block.', frame: 'Square the grid to a wall and set the floor.', level: 'Raise or lower the rooms against the model.',
         stair: 'Stairs up to the floor above: drag a rectangle on the floor.',
         room: 'Draw a rectangle: floor, walls and ceiling.', cut: 'Take a rectangle out of a room (a column, a closet).', part: 'Draw a straight interior wall.', fill: 'Close narrow gaps between your rooms.',
-        door: 'Cut a door out of the model and put the door in.', window: 'Cut a window out of the model and put glass in.', arch: 'Cut a wide opening with a box.', fit: 'Place window and door models (.glb) by hand with a move / size / turn gizmo.', plants: 'Click props, plants and small model pieces in the view and remove them.',
+        door: 'Cut a door out of the model and put the door in.', window: 'Cut a window out of the model and put glass in.', autowin: 'Erkennt automatisch alle Fenster des Gebäudes und stellt sie mit einem Knopfdruck frei.', arch: 'Cut a wide opening with a box.', fit: 'Place window and door models (.glb) by hand with a move / size / turn gizmo.', plants: 'Click props, plants and small model pieces in the view and remove them.',
         faces: 'Select faces like in Blender (click, box, A, L), then delete them: fake doors, painted windows, grilles.', parts: 'See each texture of the model and remove or restore a whole one.', collision: 'Pick pieces of the building\'s invisible collision and delete them.', cbox: 'Build your own collision: boxes with a surface type.', walk: 'Walk a player through the interior and list what blocks or leaks.', edges: 'Select the rim of a hole in the wall and fill it with faces.',
         floor: 'Paint a floor texture on part of the floor.', light: 'Hang a ceiling light.', furniture: 'Put furniture of the game in the rooms: sofas, tables, lamps, beds.',
         select: 'Select a room or opening to move, resize or edit it.', eraser: 'Remove a cutter, light, wall or opening.', figure: 'Stand a person in the room to judge sizes.'
@@ -31,7 +31,7 @@ window.MLO = window.MLO || {};
         '|',
         { id: 'set', name: 'Building and grid', short: 'Building', icon: 'building', sub: 'Pick the building out of the block and put the grid on its floor. Everything else is measured from the grid.', tools: [['building', 'Select building', 'B'], ['frame', 'Grid and floor', 'O'], ['level', 'Raise / lower', 'G']] },
         { id: 'rooms', name: 'Rooms', short: 'Rooms', icon: 'rooms', sub: 'The interior is rectangles: floor, walls and ceiling. Their edges have to lie on the building\'s own walls.', tools: [['room', 'Add room', '1'], ['cut', 'Cut out', '2'], ['part', 'Partition', '3'], ['fill', 'Fill gaps', 'J'], ['stair', 'Stairs', '']] },
-        { id: 'open', name: 'Doors and windows', short: 'Openings', icon: 'door', sub: 'Cut the doors and windows out of the building\'s wall so you can walk in and see out, or place a model with the gizmo.', tools: [['door', 'Door', '4'], ['window', 'Window', '5'], ['arch', 'Archway', '6'], ['fit', 'Models', 'I']] },
+        { id: 'open', name: 'Doors and windows', short: 'Openings', icon: 'door', sub: 'Cut the doors and windows out of the building\'s wall so you can walk in and see out, auto-clear all windows in 1 click, or place a model with the gizmo.', tools: [['autowin', 'Auto-Fenster', 'W'], ['window', 'Window', '5'], ['door', 'Door', '4'], ['arch', 'Archway', '6'], ['fit', 'Models', 'I']] },
         { id: 'repair', name: 'Clean up the model', short: 'Clean up', icon: 'clean', sub: 'Take out what is in the way: fake doors, painted-on windows, plants, solid collision. Then close the holes that leaves.', tools: [['faces', 'Delete faces', 'F'], ['parts', 'Model parts', 'P'], ['edges', 'Fill holes', 'K'], ['plants', 'Props and plants', 'Y'], ['collision', 'Collision', 'M'], ['cbox', 'Collision boxes', 'N']] },
         { id: 'finish', name: 'Furnish and light', short: 'Furnish', icon: 'sofa', sub: 'Furnish the rooms, hang the lights and paint the floor. Nothing is lit unless you place a light.', tools: [['furniture', 'Furniture', 'Z'], ['light', 'Lights', 'L'], ['floor', 'Floor paint', '7']] },
         { id: 'check', name: 'Check it', short: 'Check', icon: 'check', sub: 'Walk a player-sized capsule through the interior before you export, and judge sizes with a person.', tools: [['walk', 'Walk check', 'U'], ['figure', 'Scale figure', 'H']] }
@@ -49,7 +49,8 @@ window.MLO = window.MLO || {};
         part: ['Drag a straight line to build a wall inside the interior.', 'Doors and windows in it come from the opening tools.'],
         fill: ['Green areas are gaps between your rooms. Click one to fill it.', 'Shift+click fills a closed hole of any size; "Fill all" does every green area.'],
         door: ['Click the faces of a door on the building: the flat patch under the pointer lights up (Shift: just one triangle).', 'The faces are cut out and the opening is filled with the door model.', 'Delete in the panel gives the faces back.'],
-        window: ['Click the faces of a window on the building: the flat patch under the pointer lights up (Shift: just one triangle).', 'The faces are cut out and the opening is filled with glass and a frame.', 'Delete in the panel gives the faces back.'],
+        window: ['Click the faces of a window on the building: the flat patch under the pointer lights up (Shift: just one triangle).', 'The faces are cut out and the opening is filled with glass and a frame (or use Auto-Fenster for 1-click cutout of all windows).', 'Delete in the panel gives the faces back.'],
+        autowin: ['Klicke auf „Fenster scannen & anzeigen“, um alle erkannten Fenster in 3D hervorzuheben (oder direkt auf „Alle Fenster auf einmal freistellen“).', 'Im Modus „Nur freistellen“ werden alle Fensterflächen sauber geöffnet, sodass du anschließend direkt Fenstermodelle einsetzen kannst.', 'Optional kannst du im Dropdown sofort ein .glb-Fenstermodell auswählen, das automatisch in alle Öffnungen eingesetzt wird.'],
         arch: ['Click a wall: a wide, tall opening (1.6 x 2.3 m) is cut with a box, like a boolean in Blender.', 'Select the box afterwards to change its size.'],
         fit: ['Add a .glb window or door (drag it onto the window), choose it in the list and click the wall to put it there.', 'Drag the arrows to move it, the cubes to size it, the ring to turn it. R turns it 90°, X removes it. A door can be a double door (tick it in the panel).', 'Nothing is cut from the building: select the wall faces behind it with the button and delete them in Delete faces.'],
         faces: ['Click selects the flat patch under the pointer (Ctrl+click one triangle, Alt+click a whole piece); drag a box to select what you see.', 'Shift adds, Ctrl takes away. A selects all, L the piece under the pointer.', 'X or Delete removes the selection; Ctrl+Z brings it back. Use it for fake doors, painted windows, grilles.'],
@@ -75,6 +76,7 @@ window.MLO = window.MLO || {};
         part: 'Drag a straight line to build an interior wall. Doors in it come from the Door tool.',
         door: 'Click the faces of a door on the model (the flat patch under the pointer lights up; Shift: just one triangle). The faces are cut out and the opening is filled with the door model you chose in the Import tab. In the panel: Double doors, Turn around, Across the wall. Delete gives the faces back.',
         window: 'Click the faces of a window on the model (the flat patch under the pointer lights up; Shift: just one triangle). The faces are cut out and the opening is filled with a pane of glass. Delete gives the faces back.',
+        autowin: 'Analysiert das importierte Gebäudemodell auf Glas-/Fenster-Materialien sowie eingelassene Fassadenflächen, fasst mehrteilige Fensterflügel zusammen und schneidet alle erkannten Fenster inklusive Innenwand-Öffnung, Portal und Kollisionsöffnung mit einem Knopfdruck frei.',
         arch: 'Click a wall to cut a wide, tall opening (1.6 x 2.3 m by default) with a box, like a boolean in Blender.',
         fit: 'Window and door models from .glb files. Add a .glb to the project (Add .glb models, or drag it onto the window): a file with several windows becomes one model per window. Choose a model in the list and click a wall to put it there, then use the gizmo: drag the coloured arrows to move it along an axis (dragging the model itself slides it along the wall), the cubes on its faces to change its size (Alt: from the middle), the white cube on the corner to scale it all together, the yellow ring to turn it (15 degree steps). Shift = fine / no snapping. R turns it 90 degrees, Shift+R turns it around, Shift+D duplicates, X removes it. Nothing is cut from the building: select the faces behind the model with the button and delete them in the Delete faces tool.',
         plants: 'Every prop and plant of the whole model is drawn as its real model. Pick what to show: plants, props, model pieces (vents, pipes). Click selects, Shift+click adds, A selects all, Alt+A none, Ctrl+I inverts, X or Delete removes, R keeps, Ctrl+Z undoes. Props and plants are hidden in the game by a script; model bushes and pieces are taken out of their file. Plants in a room or at a window are removed by default.',
@@ -471,7 +473,9 @@ window.MLO = window.MLO || {};
         }
         if ((t === 'room' || t === 'cut') && IM.loaded) autoRoomBlock(root);
         if (t === 'door') doorChooser(root);
-        if (t === 'fit') M.FitModels.panel(root);
+        if (t === 'autowin' && M.AutoWindows) M.AutoWindows.panel(root, false);
+        if (t === 'window' && M.AutoWindows) M.AutoWindows.panel(root, true);
+        if (t === 'fit') { if (M.AutoWindows) M.AutoWindows.panel(root, true); M.FitModels.panel(root); }
         if (t === 'plants') M.Plants.toolPanel(root);
         if (t === 'furniture') M.Furniture.panel(root);
         if (t === 'stair') M.Stairs.panel(root);
@@ -638,14 +642,19 @@ window.MLO = window.MLO || {};
                         : 'No see-through gap beside this cut-out.'));
                 }
                 if (sel.type === 'window') {
-                    frameChoice(root, sel, k);
-                    if (frameMode(sel) === 'built') {
-                        root.append(chk('Cross bars', () => !!sel.bars, v => { IT.updateCutter(sel.id, q => { q.bars = v; }); }));
-                        root.append(numField('Frame width', () => f2(sel.bw || 0.055, 3), v => upd('bw', Math.min(0.2, Math.max(0.02, v))), '0.005', 'm'));
+                    root.append(chk('Nur freigestellt (leer lassen für Fenstermodell)', () => !!sel.clearedOnly, v => { IT.updateCutter(sel.id, q => { q.clearedOnly = v; }); M.UI.renderLeft(); }));
+                    if (!sel.clearedOnly) {
+                        frameChoice(root, sel, k);
+                        if (frameMode(sel) === 'built') {
+                            root.append(chk('Cross bars', () => !!sel.bars, v => { IT.updateCutter(sel.id, q => { q.bars = v; }); }));
+                            root.append(numField('Frame width', () => f2(sel.bw || 0.055, 3), v => upd('bw', Math.min(0.2, Math.max(0.02, v))), '0.005', 'm'));
+                        }
+                        root.append(el('div', { class: 'note' }, frameMode(sel) === 'vanilla'
+                            ? 'No frame is built: the glass goes in the opening and the frame the model has left around it (the pieces of the window that are not the painted picture) is the frame. Check the window from outside and inside; if the model has little left there, use Built.'
+                            : 'The model\'s window is one painted picture (frame, bars and glass together), so cutting it out removes that frame too. Built: a plain frame is put back around the glass.'));
+                    } else {
+                        root.append(el('div', { class: 'note' }, 'Diese Fensteröffnung ist komplett freigestellt (kein automatisches Glas/Rahmen), bereit zum Einsetzen eines .glb-Fenstermodells.'));
                     }
-                    root.append(el('div', { class: 'note' }, frameMode(sel) === 'vanilla'
-                        ? 'No frame is built: the glass goes in the opening and the frame the model has left around it (the pieces of the window that are not the painted picture) is the frame. Check the window from outside and inside; if the model has little left there, use Built.'
-                        : 'The model\'s window is one painted picture (frame, bars and glass together), so cutting it out removes that frame too. Built: a plain frame is put back around the glass.'));
                 }
             } else {
                 root.append(el('div', { class: 'row' }, el('label', null, 'Kind'), k.seg([['door', 'Door'], ['window', 'Window'], ['arch', 'Arch']], sel.type, v => { IT.updateCutter(sel.id, q => { q.type = v; }); M.UI.renderLeft(); })));

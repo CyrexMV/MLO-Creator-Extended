@@ -43,16 +43,66 @@ window.MLO = window.MLO || {};
         return { X, Y, nx, ny, mask };
     }
 
+    // Local axes of any partition / custom wall: H, V, or angled ('A' from (x0,y0) to (x1,y1))
+    function partAxes(pt) {
+        if (pt.o === 'H') return { o: 'H', x0: pt.u0, y0: pt.c, x1: pt.u1, y1: pt.c, u0: pt.u0, u1: pt.u1, len: Math.max(1e-6, pt.u1 - pt.u0), ux: 1, uy: 0, nx: 0, ny: 1, yaw: 0 };
+        if (pt.o === 'V') return { o: 'V', x0: pt.c, y0: pt.u0, x1: pt.c, y1: pt.u1, u0: pt.u0, u1: pt.u1, len: Math.max(1e-6, pt.u1 - pt.u0), ux: 0, uy: 1, nx: -1, ny: 0, yaw: Math.PI / 2 };
+        const dx = (pt.x1 || 0) - (pt.x0 || 0), dy = (pt.y1 || 0) - (pt.y0 || 0), len = Math.max(1e-6, Math.hypot(dx, dy)), ux = dx / len, uy = dy / len;
+        return { o: 'A', x0: pt.x0 || 0, y0: pt.y0 || 0, x1: pt.x1 || 0, y1: pt.y1 || 0, u0: 0, u1: len, len, ux, uy, nx: -uy, ny: ux, yaw: Math.atan2(uy, ux) };
+    }
+
+    function pointInPoly(pts, x, y) {
+        if (!pts || pts.length < 3) return false;
+        let inside = false;
+        for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+            const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+            if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-12) + xi)) inside = !inside;
+        }
+        return inside;
+    }
+
+    function triangulate2D(pts) {
+        if (!pts || pts.length < 3) return [];
+        let area2 = 0;
+        for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area2 += a[0] * b[1] - b[0] * a[1]; }
+        if (Math.abs(area2) < 1e-6) return [];
+        const idx = pts.map((_, i) => i); if (area2 < 0) idx.reverse();
+        const cr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        const tris = []; let guard = 0;
+        while (idx.length > 3 && guard++ < 2000) {
+            let cut = false;
+            for (let k = 0; k < idx.length; k++) {
+                const ia = idx[(k + idx.length - 1) % idx.length], ib = idx[k], ic = idx[(k + 1) % idx.length];
+                const a = pts[ia], b = pts[ib], c = pts[ic];
+                if (cr(a, b, c) <= 1e-9) continue;
+                let hit = false;
+                for (const j of idx) {
+                    if (j === ia || j === ib || j === ic) continue;
+                    const p = pts[j];
+                    if (cr(a, b, p) >= -1e-9 && cr(b, c, p) >= -1e-9 && cr(c, a, p) >= -1e-9) { hit = true; break; }
+                }
+                if (hit) continue;
+                tris.push([ia, ib, ic]); idx.splice(k, 1); cut = true; break;
+            }
+            if (!cut) { for (let k = 1; k + 1 < idx.length; k++) tris.push([idx[0], idx[k], idx[k + 1]]); idx.length = 0; }
+        }
+        if (idx.length === 3) tris.push([idx[0], idx[1], idx[2]]);
+        return tris;
+    }
+
     // wall segments along the boundary of the region; inward = which side of the wall line the room is on (+1 = towards +x / +y)
-    function boundary(g) {
+    // Optional splitH / splitV arrays prevent merging across partition lines or paint boundaries so each room's outer wall can be painted independently!
+    function boundary(g, splitX, splitY) {
+        const sx = new Set((splitX || []).map(v => Math.round(v * 1e4)));
+        const sy = new Set((splitY || []).map(v => Math.round(v * 1e4)));
         const segs = [];
         for (let j = 0; j <= g.ny; j++) {
             let cur = null;
             for (let i = 0; i < g.nx; i++) {
                 const below = j > 0 ? g.mask[i][j - 1] : false, above = j < g.ny ? g.mask[i][j] : false;
                 if (below !== above) {
-                    const inward = above ? 1 : -1;
-                    if (cur && cur.inward === inward && Math.abs(cur.u1 - g.X[i]) < 1e-6) cur.u1 = g.X[i + 1];
+                    const inward = above ? 1 : -1, atSplit = sx.has(Math.round(g.X[i] * 1e4));
+                    if (cur && !atSplit && cur.inward === inward && Math.abs(cur.u1 - g.X[i]) < 1e-6) cur.u1 = g.X[i + 1];
                     else { cur = { o: 'H', c: g.Y[j], u0: g.X[i], u1: g.X[i + 1], inward, ops: [] }; segs.push(cur); }
                 } else cur = null;
             }
@@ -62,8 +112,8 @@ window.MLO = window.MLO || {};
             for (let j = 0; j < g.ny; j++) {
                 const left = i > 0 ? g.mask[i - 1][j] : false, right = i < g.nx ? g.mask[i][j] : false;
                 if (left !== right) {
-                    const inward = right ? 1 : -1;
-                    if (cur && cur.inward === inward && Math.abs(cur.u1 - g.Y[j]) < 1e-6) cur.u1 = g.Y[j + 1];
+                    const inward = right ? 1 : -1, atSplit = sy.has(Math.round(g.Y[j] * 1e4));
+                    if (cur && !atSplit && cur.inward === inward && Math.abs(cur.u1 - g.Y[j]) < 1e-6) cur.u1 = g.Y[j + 1];
                     else { cur = { o: 'V', c: g.X[i], u0: g.Y[j], u1: g.Y[j + 1], inward, ops: [] }; segs.push(cur); }
                 } else cur = null;
             }
@@ -566,12 +616,22 @@ window.MLO = window.MLO || {};
             emitQuad('wall', 'int', T, false, P(-1, -1, zb), P(1, -1, zb), P(1, 1, zb), P(-1, 1, zb));    // top
             emitQuad('wall', 'int', T, false, P(-1, -1, za), P(-1, 1, za), P(1, 1, za), P(1, -1, za));    // bottom
         };
-        // collision of a box like that, where the opening is near square to the grid (the collision boxes are axis aligned)
+        // collision of a box like that, at ANY angle (axis-aligned when square to the grid, oriented cboxO when angled)
         const frameCol = (k, dn, bd, ua, ub, za, zb, type) => {
-            const q = (((k.yaw * 180 / Math.PI) % 360) + 360) % 360, r90 = q % 90; if (Math.min(r90, 90 - r90) > 6) return;
-            const horiz = Math.round(q / 90) % 2 === 0, c = Math.cos(k.yaw), s = Math.sin(k.yaw), sg = (horiz ? c : s) < 0 ? -1 : 1, u0 = Math.min(sg * ua, sg * ub), u1 = Math.max(sg * ua, sg * ub);
-            if (horiz) { const cn = k.cy + c * dn; cbox(k.cx + u0, cn - bd / 2, za, k.cx + u1, cn + bd / 2, zb, type, 0); } else { const cn = k.cx - s * dn; cbox(cn - bd / 2, k.cy + u0, za, cn + bd / 2, k.cy + u1, zb, type, 0); }
+            const hu = Math.abs(ub - ua) / 2, hn = bd / 2;
+            if (hu < 1e-4 || hn < 1e-4 || zb - za < 1e-4) return;
+            const uc = (ua + ub) / 2, ux = Math.cos(k.yaw), uy = Math.sin(k.yaw), nx = -uy, ny = ux;
+            const cx0 = k.cx + uc * ux + dn * nx, cy0 = k.cy + uc * uy + dn * ny;
+            const q = (((k.yaw * 180 / Math.PI) % 360) + 360) % 360, r90 = q % 90;
+            if (Math.min(r90, 90 - r90) <= 2.0) {
+                const horiz = Math.round(q / 90) % 2 === 0;
+                if (horiz) cbox(cx0 - hu, cy0 - hn, za, cx0 + hu, cy0 + hn, zb, type, 0);
+                else cbox(cx0 - hn, cy0 - hu, za, cx0 + hn, cy0 + hu, zb, type, 0);
+            } else {
+                cboxO(cx0, cy0, za, zb, hu, hn, k.yaw, type, 0);
+            }
         };
+        const placedFits = (project.import && project.import.fits) || [];
         (shared ? ((project.import && project.import.cutters) || []).concat(fitCut) : []).forEach(k => {
             if (!k.face) return;
             // a placed model brings its own frame, glass and door; the pane of a window still stops you (collision across the opening)
@@ -590,9 +650,12 @@ window.MLO = window.MLO || {};
                 if (gp.t) frameBar(k, dnc, bdf, -hw, hw, zt, z1);
             }
             if (k.type === 'window') {
-                // The model's window is one painted picture (frame, bars and glass together) on a single face, so cutting it out takes the frame away too.
-                // A plain frame is put back inside the opening, at the depth of the frame: bars all round, and a cross when asked for.
-                // (k.vframe: the model's own frame is used: nothing is built, the glass goes behind what the model has left around the opening)
+                // Check if this window opening is cleared-only ("freigestellt" ready for a window model) or already holds a placed FitModels window
+                const hasFitWin = placedFits.some(f => f.kind === 'window' && Math.hypot(f.cx - k.cx, f.cy - k.cy) < Math.max(0.45, k.w * 0.55) && Math.abs((f.zb + f.h / 2) - (k.zb + k.h / 2)) < Math.max(0.45, k.h * 0.55));
+                if (k.clearedOnly || hasFitWin) {
+                    // Opening stays completely free of auto-generated frame/glass so the user's window model sits cleanly inside it!
+                    return;
+                }
                 const framed = k.frame !== false && !k.vframe, bw = k.bw || 0.055, bd = 0.07;
                 if (framed) {
                     frameBar(k, dd, bd, -hw, hw, zt - bw, zt); frameBar(k, dd, bd, -hw, hw, k.zb, k.zb + bw);                                  // head and sill
@@ -602,16 +665,12 @@ window.MLO = window.MLO || {};
                         if (k.h > 1.3) { const zm = (k.zb + zt) / 2; frameBar(k, dd, bd, -hw + bw, -bw / 2, zm - bw / 2, zm + bw / 2); frameBar(k, dd, bd, bw / 2, hw - bw, zm - bw / 2, zm + bw / 2); }
                     }
                 }
-                // The pane sits at the depth of the window's own frame (dd, behind the faces that were cut out) and is only as large as the frame's inner
-                // opening plus 1 cm that is tucked into the bars; without a frame it is the opening plus 1 cm into the wall.
                 const ov = 0.01, gu = framed ? Math.max(0.02, hw - bw + ov) : hw + ov, gz0 = framed ? k.zb + bw - ov : k.zb - ov, gz1 = framed ? zt - bw + ov : zt + ov;
                 const Pt = (du, z, dn) => [k.cx + du * cs - (dn + dd) * sn, k.cy + du * sn + (dn + dd) * cs, z];
                 emitQuad('glass', 'glass', 'glass', true, Pt(-gu, gz0, 0.003), Pt(-gu, gz1, 0.003), Pt(gu, gz1, 0.003), Pt(gu, gz0, 0.003));
                 emitQuad('glass', 'glass', 'glass', true, Pt(-gu, gz0, -0.003), Pt(gu, gz0, -0.003), Pt(gu, gz1, -0.003), Pt(-gu, gz1, -0.003));
                 frameCol(k, dd, 0.03, -hw, hw, k.zb, zt, 112);                                                                              // collision for the pane
             } else if (k.type === 'door' && k.leaf && k.frame !== false && !k.vframe) {
-                // The door model keeps its own size (the game ignores the scale of an entity), so its frame is built to the door: the jambs and the head
-                // run from the edges of the door out to the edges of the opening (at least bw wide, the rest is inside the wall) and close the gap.
                 const IMod = M.ImportModel, dg = IMod && IMod.doorGroup ? IMod.doorGroup(k) : null; if (!dg) return;
                 const bw = k.bw || 0.05, bd = 0.1, dn = dd + (k.lo || 0), dw = dg.w / 2, ju = Math.max(hw, dw + bw), dt = k.zb + dg.h, top = Math.max(zt, dt + bw), ct = TEX.colType(D.trim);
                 [[-ju, -dw, k.zb, top], [dw, ju, k.zb, top], [-dw, dw, dt, top]].forEach(b => { frameBar(k, dn, bd, b[0], b[1], b[2], b[3]); frameCol(k, dn, bd, b[0], b[1], b[2], b[3], ct); });

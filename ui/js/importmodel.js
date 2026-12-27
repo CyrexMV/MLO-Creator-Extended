@@ -286,11 +286,14 @@ window.MLO = window.MLO || {};
     IM.faceRect = function (face) {
         const m = IM.targetModel(); if (!m || !face) return null; const g = m.geoms.find(x => x.g === face.g); if (!g) return null;
         let nx = 0, ny = 0, nz = 0; const pts = [];
-        face.tris.forEach(t => {
-            const v = [0, 1, 2].map(k => { const i = g.idx[t * 3 + k] * 3; return IM.toShell(g.pos[i], g.pos[i + 1], g.pos[i + 2]); });
+        const addTri = (geo, t) => {
+            if (!geo || t * 3 + 2 >= geo.idx.length) return;
+            const v = [0, 1, 2].map(k => { const i = geo.idx[t * 3 + k] * 3; return IM.toShell(geo.pos[i], geo.pos[i + 1], geo.pos[i + 2]); });
             const e1 = [v[1][0] - v[0][0], v[1][1] - v[0][1], v[1][2] - v[0][2]], e2 = [v[2][0] - v[0][0], v[2][1] - v[0][1], v[2][2] - v[0][2]];
             nx += e1[1] * e2[2] - e1[2] * e2[1]; ny += e1[2] * e2[0] - e1[0] * e2[2]; nz += e1[0] * e2[1] - e1[1] * e2[0]; v.forEach(p => pts.push(p));
-        });
+        };
+        (face.tris || []).forEach(t => addTri(g, t));
+        (face.more || []).forEach(pair => addTri(m.geoms.find(x => x.g === pair[0]), pair[1]));
         const l = Math.hypot(nx, ny, nz); if (!pts.length || l < 1e-9 || Math.abs(nz / l) > 0.5 || Math.hypot(nx, ny) < 1e-9) return null;    // a floor or a roof is not a door or a window
         const yaw = Math.atan2(-nx, ny), cs = Math.cos(yaw), sn = Math.sin(yaw);
         let u0 = 1e9, u1 = -1e9, z0 = 1e9, z1 = -1e9, ns = 0;
@@ -395,7 +398,11 @@ window.MLO = window.MLO || {};
     IM.removeCutterIn = function (P, id) {
         const c = P.import.cutters.find(k => k.id === id); if (!c) return;
         // only the faces this opening deleted come back
-        if (c.face && c.face.tris) { const gone = new Set((c.face.added || c.face.tris).map(t => c.face.g + ':' + t)); P.import.deletes = P.import.deletes.filter(d => !gone.has(d[0] + ':' + d[1])); }
+        if (c.face && c.face.tris) {
+            const gone = new Set((c.face.added || c.face.tris).map(t => c.face.g + ':' + t));
+            (c.face.more || []).forEach(pair => gone.add(pair[0] + ':' + pair[1]));
+            P.import.deletes = P.import.deletes.filter(d => !gone.has(d[0] + ':' + d[1]));
+        }
         P.import.cutters = P.import.cutters.filter(k => k.id !== id);
     };
 

@@ -24,11 +24,13 @@ mlo_*.glb  -  windows, doors, door frames and window frames made by MLO Creator 
     mlo_windows_modern.glb   Modern wide three, modern square, modern tall slim, shopfront, aluminium sliding
     mlo_windows_special.glb  Arched top, round porthole, security bars, industrial grid, transom wide, vent louvre
     mlo_windows_classic.glb  Sash two over two, Georgian twelve pane, casement triple, Gothic arch oak, arched wide, half round fanlight, leaded diamond, porthole brass, cottage green
-    mlo_windows_more.glb     Picture window, tilt and turn anthracite, bathroom frosted tall, basement hopper, ribbon window, shopfront wide, store display black, glass block, kitchen double red
-    mlo_door_*.glb           Panel white, oak, walnut grooved, glass aluminium, half glass, metal, modern dark, French white and oak, glazed black, patio sliding, barn oak, cottage green, louvred white, front navy and red, four panel oak, shaker grey, cream six panel, bathroom frosted, office vision, fire exit, stable teal, glass clear, ribbed walnut, security steel, sliding glass / glass black / oak / white / barn / shop, swing kitchen / cafe
-    mlo_garage_door_*.glb    Sectional, roller shutter, modern, wood, glass, ribbed, red, industrial
-    mlo_door_frame_*.glb     White, oak, walnut, black, anthracite, classic white and oak, transom white, sidelights white
-    mlo_window_frame_*.glb   White, oak, walnut, anthracite, classic white, stone
+    mlo_windows_more.glb       Picture window, tilt and turn anthracite, bathroom frosted tall, basement hopper, ribbon window, shopfront wide, store display black, glass block, kitchen double red
+    mlo_windows_luxury.glb     Panorama floor-to-ceiling, penthouse triple bronze, Crittall loft 6x4, bay window projected (white / anthracite), slim bronze double, smoked villa tall, hexagon feature, octagon heritage, gable triangle peak
+    mlo_windows_commercial.glb Hospital observation, bank teller security, prison cell slit, showroom double height, clerestory industrial, office partition frosted band, drive-thru slider, tinted curtainwall unit
+    mlo_door_*.glb             Panel white, oak, walnut grooved, glass aluminium, half glass, metal, modern dark, French white and oak, glazed black, patio sliding, barn oak, cottage green, louvred white, front navy and red, four panel oak, shaker grey, cream six panel, bathroom frosted, office vision, fire exit, stable teal, glass clear, ribbed walnut, security steel, pivot walnut / anthracite, Crittall loft, acoustic oak / walnut slats, hospital ward, vault armored, prison cell bars, bifold patio, bronze luxury, chevron teak, ash minimal, sliding glass / glass black / oak / white / barn / shop / loft steel / elevator, swing kitchen / cafe / hospital
+    mlo_garage_door_*.glb      Sectional, roller shutter, modern, wood, glass, ribbed, red, industrial
+    mlo_door_frame_*.glb       White, oak, walnut, black, anthracite, bronze, classic white and oak, transom white, sidelights white and black
+    mlo_window_frame_*.glb     White, oak, walnut, anthracite, bronze, classic white, stone
     Licence: CC0 1.0 (public domain)  -  free for any use, also commercial, no credit needed
 
 Check each licence before you use a resource made with them on a server that earns money. A project with a .glb of the same name in its own files uses that one instead.

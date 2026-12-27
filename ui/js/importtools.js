@@ -62,9 +62,17 @@ window.MLO = window.MLO || {};
         const ray = api().pointerRay(e), t = S.shellTool; lastEvt = e;
         hover = { ray, tool: t };
         if (t === 'arch') { hover.cut = pickCutter(ray); hover.surf = surfaceAt(ray); }
+        else if (t === 'autowin') {
+            hover.cut = pickCutter(ray);
+            if (M.AutoWindows) { const pk = M.AutoWindows.pick(ray); M.AutoWindows.hoverId = pk ? pk.c.id : null; hover.aw = pk ? pk.c : null; }
+        }
         else if (t === 'door' || t === 'window') {
             // the faces of the model under the pointer: the flat patch around the face (Shift: just that triangle)
-            hover.cut = pickCutter(ray); const o = IM.pickOriginal(ray); hover.face = o;
+            hover.cut = pickCutter(ray);
+            if (t === 'window' && M.AutoWindows && M.AutoWindows.cands.length) {
+                const pk = M.AutoWindows.pick(ray); M.AutoWindows.hoverId = pk ? pk.c.id : null; hover.aw = pk ? pk.c : null;
+            }
+            const o = IM.pickOriginal(ray); hover.face = o;
             if (o) { const key = o.g + ':' + o.tri + ':' + (e.shiftKey ? 1 : 0); if (!patchCache || patchCache.key !== key) patchCache = { key, g: o.g, tris: e.shiftKey ? [o.tri] : IM.flatPatch(o.g, o.tri) }; hover.patch = patchCache; } else patchCache = null;
         }
         else if (t === 'select' || t === 'eraser') {
@@ -100,7 +108,15 @@ window.MLO = window.MLO || {};
         if (t === 'fill') { fillDown(); return; }
         if (t === 'edges') { edgesDown(e); return; }
         if (t === 'figure') { figureDown(); return; }
-        if (t === 'door' || t === 'window') { faceOpeningDown(t, e); return; }
+        if (t === 'autowin') {
+            if (hover.aw) { hover.aw.on = !hover.aw.on; M.UI.renderLeft(); return; }
+            if (hover.cut) { S.opSel = null; selectCutter(hover.cut.k.id); return; }
+            return;
+        }
+        if (t === 'door' || t === 'window') {
+            if (t === 'window' && hover.aw) { hover.aw.on = !hover.aw.on; M.UI.renderLeft(); return; }
+            faceOpeningDown(t, e); return;
+        }
         if (t === 'arch') {
             const s = hover.surf, ch = hover.cut;
             if (ch && (!s || s.part || ch.t < (s.mh ? s.mh.t : 1e9) + 0.3)) { selectCutter(ch.k.id); startDrag(ch.k, e); return; }
@@ -1094,7 +1110,10 @@ window.MLO = window.MLO || {};
             else if (!list.length) { text = 'No open edges near the rooms' + (S.edgeHolesOnly ? ' (only holes from deleted faces are shown)' : '') + '.'; at = null; }
         } else if (t === 'light') {
             const g = hover && hover.g; if (g) { R.ovBox([g.rx - 0.12, g.ry - 0.12, S.project.settings.ceilH - 0.35], [g.rx + 0.12, g.ry + 0.12, S.project.settings.ceilH - 0.12], [1, 0.9, 0.5, 0.5], C.selEdge); }
+        } else if (t === 'autowin') {
+            if (M.AutoWindows) { const r = M.AutoWindows.draw(R); if (r) { text = r.text; at = r.at; } }
         } else if (t === 'fit') {
+            if (M.AutoWindows && M.AutoWindows.cands.length) M.AutoWindows.draw(R);
             const r = M.FitModels.draw(R); if (r) { text = r.text; at = r.at; }
         } else if (t === 'plants') {
             const r = M.Plants.tool.draw(R); if (r) { text = r.text; at = r.at; }
@@ -1103,12 +1122,15 @@ window.MLO = window.MLO || {};
         } else if (t === 'stair') {
             const r = M.Stairs.tool.draw(R); if (r) { text = r.text; at = r.at; }
         }
+        if (t === 'window' && M.AutoWindows && M.AutoWindows.cands.length) {
+            const r = M.AutoWindows.draw(R); if (r && !at) { text = r.text; at = r.at; }
+        }
         if (t === 'room' || t === 'cut' || t === 'part' || t === 'floor' || t === 'select' || t === 'eraser' || t === 'paint') SH.draw(R, label);
         else label(text, at);
         if (t === 'select') drawRoomSel(R); else M.App.canvas.style.cursor = t === 'cbox' ? cbCursor() : '';
     }
 
-    const KEYS = { o: 'frame', l: 'light', f: 'faces', b: 'building', g: 'level', j: 'fill', h: 'figure', k: 'edges', p: 'parts', m: 'collision', n: 'cbox', u: 'walk', i: 'fit', y: 'plants', z: 'furniture' };
+    const KEYS = { o: 'frame', l: 'light', f: 'faces', b: 'building', g: 'level', j: 'fill', h: 'figure', k: 'edges', p: 'parts', m: 'collision', n: 'cbox', u: 'walk', i: 'fit', y: 'plants', z: 'furniture', w: 'autowin' };
     function toggleCutaway() {
         IM.cutOn = !IM.cutOn; IM.applyCut(); M.UI.renderLeft(); M.UI.renderRight();
         toast(IM.cutOn ? 'Cutaway on: the model is hidden above ' + IM.cutH().toFixed(2) + ' m. C turns it off.' : 'Cutaway off.', 'ok');
